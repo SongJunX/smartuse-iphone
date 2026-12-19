@@ -106,7 +106,7 @@ enum Local {
         if let url = https(raw) { return .web(url, "") }
         let s = raw.trimmingCharacters(in: CharacterSet(charactersIn: "!?。."))
         if ["도움말","예시","도와줘","help","helpme","examples","showexamples","showcommands","whatcanyoudo"].contains(s.key) { return .help }
-        if ["화면가이드","다른앱안내","guide","screenguide","openscreenguide","startscreenguide","liveguide"].contains(s.key) { return .guide }
+        if ["포인터","마우스","실시간포인터","포인터켜줘","마우스켜줘","pointer","livepointer","mouse","openpointer","화면가이드","다른앱안내","guide","screenguide","openscreenguide","startscreenguide","liveguide"].contains(s.key) { return .guide }
         if ["웹열기","웹작업실","데모","연습","web","openweb","webworkspace","openwebworkspace","demo","practice","openbrowser"].contains(s.key) {
             return .web(nil, "")
         }

@@ -87,7 +87,7 @@ final class Voice: ObservableObject {
                             self.last = value
                             update(value)
                             if result.isFinal { self.submit(); return }
-                            self.deadline(1_600, id: id)
+                            self.deadline(650, id: id)
                         }
                         if error != nil {
                             self.stop()

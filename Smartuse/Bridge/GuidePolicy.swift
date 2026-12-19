@@ -79,6 +79,69 @@ enum GuidePolicy {
         return (Int(x.rounded()), Int(y.rounded()))
     }
 
+    enum LiveCommand: Equatable {
+        case find(String)
+        case move(Int, Int)
+        case stop
+
+        static func parse(_ input: String) -> LiveCommand? {
+            guard input.count <= 80, input.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+            let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "!?。.,"))
+            var key = normalize(text)
+            if key.hasPrefix("move ") { key = String(key.dropFirst(5)) }
+            if ["stop", "stop pointer", "멈춰", "중지", "그만"].contains(key) { return .stop }
+            let words = key.split(separator: " ")
+            guard !words.isEmpty else { return nil }
+            let directions = [
+                "left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1),
+                "왼쪽": (-1, 0), "오른쪽": (1, 0), "위": (0, -1), "아래": (0, 1),
+                "왼쪽으로": (-1, 0), "오른쪽으로": (1, 0), "위로": (0, -1), "아래로": (0, 1)
+            ]
+            if let vector = directions[String(words[0])] {
+                let step = words.count == 1 ? 36 : Int(words[1]) ?? 0
+                guard words.count <= 2, (1...240).contains(step) else { return nil }
+                return .move(vector.0 * step, vector.1 * step)
+            }
+            let label: String
+            if key.hasPrefix("find ") || key.hasPrefix("찾기 ") {
+                label = words.dropFirst().joined(separator: " ")
+            } else if key.hasSuffix(" 찾아줘") {
+                label = words.dropLast().joined(separator: " ")
+            } else {
+                label = text
+            }
+            guard accepts(label), !["click", "tap", "클릭", "눌러", "확인"].contains(normalize(label)) else { return nil }
+            return .find(label)
+        }
+    }
+
+    /// Bounded relative motion. Keep only one accumulated vector behind the board's current packet.
+    struct MotionBuffer {
+        private var dx = 0.0, dy = 0.0
+        private var updated = ContinuousClock.now
+
+        mutating func add(_ delta: CGSize, gain: CGFloat, at now: ContinuousClock.Instant = .now) {
+            guard delta.width.isFinite, delta.height.isFinite, (0.4...1.4).contains(gain) else { return }
+            if updated.duration(to: now) > .milliseconds(150) { dx = 0; dy = 0 }
+            updated = now
+            dx = min(96, max(-96, dx + Double(delta.width / gain)))
+            dy = min(96, max(-96, dy + Double(delta.height / gain)))
+        }
+
+        mutating func take(at now: ContinuousClock.Instant = .now) -> (x: Int, y: Int)? {
+            guard updated.duration(to: now) <= .milliseconds(150) else {
+                dx = 0
+                dy = 0
+                return nil
+            }
+            let x = Int(dx.rounded()), y = Int(dy.rounded())
+            dx -= Double(x)
+            dy -= Double(y)
+            return x == 0 && y == 0 ? nil : (x, y)
+        }
+    }
+
     /// A single physical-button request can reserve this window. It cannot survive relaunch.
     struct ClickWindow {
         private(set) var ticket: UUID?

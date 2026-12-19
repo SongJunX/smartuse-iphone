@@ -11,6 +11,7 @@ struct WebWorkspace: View {
     @State private var mode: PlanningMode = .local
     @State private var settings = false
     @State private var editURL = false
+    @State private var trackpad = false
     @State private var address = ""
     @State private var addressError = false
 
@@ -42,6 +43,10 @@ struct WebWorkspace: View {
                     }.frame(maxWidth: .infinity).padding(.vertical, 11)
                         .background(.white, in: Capsule())
                 }.accessibilityLabel(L10n.t("주소 변경", "Change address"))
+                Button { trackpad.toggle() } label: {
+                    Image(systemName: trackpad ? "computermouse.fill" : "computermouse")
+                        .frame(width: 38, height: 44).foregroundStyle(trackpad ? Tone.blue : Tone.muted)
+                }.accessibilityLabel(L10n.t("트랙패드", "Trackpad")).accessibilityIdentifier("web.pad")
                 Menu {
                     Button(L10n.t("연습 페이지", "Practice page"), systemImage: "sparkles") { driver.practice() }
                     Button(L10n.t("이전 페이지", "Previous page"), systemImage: "chevron.left") { driver.run(L10n.t("뒤로", "Go back"), mode: .local) }
@@ -51,6 +56,7 @@ struct WebWorkspace: View {
                 .accessibilityLabel(L10n.t("추가 작업", "More actions"))
             }.padding(.horizontal, 10).padding(.vertical, 10).foregroundStyle(Tone.ink)
             BrowserSurface(web: driver.web)
+                .overlay { SmartCursor(position: driver.cursor, pressed: driver.pressing) }
                 .allowsHitTesting(driver.approval == nil && driver.disclosure == nil && !driver.busy)
                 .privacySensitive()
                 .overlay {
@@ -88,7 +94,9 @@ struct WebWorkspace: View {
                         .foregroundStyle(Tone.muted).lineLimit(4).accessibilityIdentifier("status")
                     Spacer(minLength: 0)
                 }
-                if driver.address.isEmpty && mode == .local {
+                if trackpad {
+                    AppTrackpad(drag: driver.movePointer, click: driver.clickPointer).frame(height: 110)
+                } else if driver.address.isEmpty && mode == .local {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
                             ForEach([L10n.t("강릉 찾아줘", "Find Gangneung"), L10n.t("강릉 눌러줘", "Tap Gangneung"), L10n.t("목록 눌러줘", "Tap List"), L10n.t("제주 입력해 줘", "Type Jeju"), L10n.t("아래로", "Scroll down")], id: \.self) { instruction in

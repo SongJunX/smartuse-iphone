@@ -33,6 +33,7 @@ targets:
         BRIDGE_SWIFT_YES: SMARTUSE_LIVE_GUIDE
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(BRIDGE_SWIFT_$(SMARTUSE_BRIDGE))
         SMARTUSE_BRIDGE: "NO"
+        "SMARTUSE_BRIDGE[sdk=iphoneos27*]": "YES"
   SmartuseTests:
     type: bundle.unit-test
     platform: iOS

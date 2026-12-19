@@ -11,6 +11,12 @@ import Vision
 @MainActor final class GuideSession: NSObject, ObservableObject, @preconcurrency AVSpeechSynthesizerDelegate {
     @Published private(set) var running = false
     @Published private(set) var message = ""
+    @Published private(set) var sharing = false
+    @Published private(set) var moves = 0
+    @Published private(set) var clicks = 0
+    private var queued: GuidePolicy.LiveCommand?
+    private var commandID: UUID?
+    fileprivate static weak var live: GuideSession?
     private let voice = AVSpeechSynthesizer()
     private var source: GuideCapture?
     private var pointer: GuidePointer?
@@ -24,7 +30,6 @@ import Vision
     private var revision = 0
     private var lastChange: ContinuousClock.Instant = .now
     private var reading = false
-    private var moving = false
     private var ownsAudio = false
     private var allowClick = false
     private var displayTime: Double?
@@ -32,7 +37,9 @@ import Vision
     fileprivate static weak var pending: GuideSession?
 
     func start(query: String, pointer: GuidePointer?, gain: CGFloat, allowClick: Bool) {
-        guard !running, GuidePolicy.accepts(query), pointer?.ready != false else { return }
+        guard !running, pointer?.ready != false else { return }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.isEmpty || GuidePolicy.accepts(trimmed) else { return }
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }),
               SCContentSharingPicker.shared.isAvailable else {
@@ -41,7 +48,9 @@ import Vision
             return
         }
         stopSpeech()
-        self.query = query
+        self.queued = trimmed.isEmpty ? nil : .find(trimmed)
+        self.moves = 0
+        self.clicks = 0
         self.pointer = pointer
         self.gain = gain
         self.allowClick = pointer != nil && allowClick
@@ -68,43 +77,129 @@ import Vision
             return stop(L10n.t("음성 안내를 준비하지 못했어요. 다른 오디오 앱을 확인해 주세요.",
                                "Couldn’t start spoken guidance. Check other apps using audio."))
         }
-        message = L10n.t("지금 원하는 앱으로 전환하세요. 화면이 멈추면 글자를 찾아 위치를 알려 드려요.",
-                         "Switch to the other app now. When the screen settles, you’ll hear where the text is.")
-        expire(in: 20)
+        sharing = true
+        Self.live = self
+        message = L10n.t("공유 중이에요. 다른 앱으로 전환하세요.", "Sharing is live. Switch to the other app.")
+        expire(in: 300)
+    }
+
+    func queue(_ input: String) {
+        guard sharing, !reading, let command = GuidePolicy.LiveCommand.parse(input) else {
+            message = L10n.t("글자나 이동 명령을 확인하세요.", "Check your label or movement command.")
+            return
+        }
+        if command == .stop { return stop() }
+        queued = command
+        message = L10n.t("준비됐어요. 대상 앱으로 전환하세요.", "Ready. Switch to the target app.")
     }
 
     func enteredBackground() {
         guard running, !reading else { return }
-        guard ownsAudio, source?.stream?.isCapturing == true else {
+        guard sharing, source?.stream?.isCapturing == true else {
             return stop(L10n.t("공유 준비가 끝난 뒤 앱을 바꿔 주세요.", "Wait until sharing starts before switching apps."))
         }
         reading = true
-        expire(in: 12)
+        guard let next = queued else { return }
+        queued = nil
         analysis = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(1400))
-            var checked = -1
-            while !Task.isCancelled, let self, self.canRead {
-                if let frame = self.frame, self.revision != checked,
-                   self.lastChange.duration(to: .now) >= .milliseconds(350) {
-                    checked = self.revision
-                    let text = self.query
-                    let result = await Task.detached(priority: .userInitiated) {
-                        Self.inspect(frame, for: text)
-                    }.value
-                    guard !Task.isCancelled, self.canRead else { return }
-                    // Don't announce a target if the user navigated during OCR.
-                    if self.revision == checked, result != .missing {
-                        self.resolve(result)
-                        return
-                    }
-                }
-                try? await Task.sleep(for: .milliseconds(150))
+            do {
+                try await Task.sleep(for: .milliseconds(320))
+                try await self?.perform(next)
+            } catch {
+                guard let self, self.canRead, !Task.isCancelled else { return }
+                self.message = error.localizedDescription
+                self.announce(self.message)
             }
         }
     }
 
     func enteredForeground() {
-        if reading { stop(L10n.t("앱으로 돌아와서 안내를 중단했어요.", "Guidance stopped when you returned to Smartuse.")) }
+        guard reading else { return }
+        // Keep system sharing alive while the user chooses another target. No frame crosses this transition.
+        clearAction()
+        reading = false
+        frame = nil
+        displayTime = nil
+        analysis?.cancel()
+        voice.stopSpeaking(at: .immediate)
+        message = L10n.t("공유 중이에요. 새 명령을 준비하거나 중지하세요.", "Still sharing. Queue another command or stop.")
+    }
+
+    private func clearAction() {
+        if Self.pending === self { Self.pending = nil }
+        commandID = nil
+        query = ""
+        window = nil
+    }
+
+    fileprivate func perform(_ command: GuidePolicy.LiveCommand) async throws {
+        if command == .stop { stop(); return }
+        try Task.checkCancellation()
+        if let window, !window.spent, window.opened.duration(to: .now) >= .seconds(8) { clearAction() }
+        guard Self.live === self, canRead, commandID == nil, window?.ticket == nil else {
+            throw MoveFailure.unavailable
+        }
+        clearAction()
+        let id = UUID()
+        commandID = id
+        defer { if commandID == id { commandID = nil } }
+        let valid: () -> Bool = { [weak self] in
+            guard let self else { return false }
+            return self.canRead && self.commandID == id && !Task.isCancelled
+        }
+        switch command {
+        case .stop: return
+        case let .move(dx, dy):
+            guard let pointer, pointer.ready, frame != nil else { throw MoveFailure.unavailable }
+            let ok = await pointer.nudge(x: dx, y: dy, whileAllowed: valid)
+            guard valid(), ok else { throw MoveFailure.unavailable }
+            moves += 1
+        case let .find(label):
+            let target = try await locate(label, valid: valid)
+            guard valid() else { throw MoveFailure.unavailable }
+            let direction = GuidePolicy.description(of: target)
+            if let pointer {
+                let ok = await withCheckedContinuation { result in
+                    pointer.point(at: target, size: size, gain: gain, whileAllowed: valid) {
+                        result.resume(returning: $0)
+                    }
+                }
+                guard ok, valid() else { throw MoveFailure.unavailable }
+                moves += 1
+                if allowClick {
+                    query = label
+                    window = GuidePolicy.ClickWindow(target: target)
+                    Self.pending = self
+                }
+            }
+            message = direction
+            announce(direction)
+        }
+    }
+
+    /// Only a user request invokes Vision. Unchanged displays do not necessarily produce new frames.
+    private func locate(_ label: String, valid: () -> Bool) async throws -> CGPoint {
+        let end = ContinuousClock.now.advanced(by: .seconds(6))
+        var checked = -1
+        while valid(), ContinuousClock.now < end {
+            if let frame, revision != checked, lastChange.duration(to: .now) >= .milliseconds(120) {
+                checked = revision
+                let result = await Task.detached(priority: .userInitiated) {
+                    Self.inspect(frame, for: label)
+                }.value
+                guard valid() else { throw MoveFailure.unavailable }
+                if revision == checked {
+                    switch result {
+                    case .target(let point): return point
+                    case .restricted: throw MoveFailure.restricted
+                    case .ambiguous: throw MoveFailure.ambiguous
+                    case .missing: break
+                    }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw MoveFailure.missing
     }
 
     private var canRead: Bool {
@@ -114,7 +209,7 @@ import Vision
     }
 
     fileprivate func received(_ pixels: CVPixelBuffer, displayTime: Double?) {
-        guard reading, !moving else { return }
+        guard reading else { return }
         let ratio = CGFloat(CVPixelBufferGetWidth(pixels)) / CGFloat(CVPixelBufferGetHeight(pixels))
         guard abs(ratio - size.width / size.height) < 0.03 else {
             return stop(L10n.t("세로 화면에서 다시 시도해 주세요.", "Try again in portrait orientation."))
@@ -143,35 +238,6 @@ import Vision
         return GuidePolicy.locate(text, in: lines)
     }
 
-    private func resolve(_ result: GuidePolicy.Decision) {
-        guard canRead else { return }
-        switch result {
-        case .missing: return
-        case .ambiguous: stop(L10n.t("같은 글자가 여러 개이거나 인식이 불확실해요.", "There are multiple matches, or the text is unclear."), speak: true)
-        case .restricted: stop(L10n.t("이 화면은 안전하게 안내하기 어려워요.", "I can’t safely guide you on this screen."), speak: true)
-        case .target(let target):
-            let direction = GuidePolicy.description(of: target)
-            guard let pointer else { return stop(direction, speak: true) }
-            moving = true
-            frame = nil
-            pointer.point(at: target, size: size, gain: gain, whileAllowed: { [weak self] in
-                self?.canRead == true
-            }, finished: { [weak self] ok in
-                guard let self, self.canRead else { return }
-                if ok && self.allowClick {
-                    self.moving = false
-                    self.window = GuidePolicy.ClickWindow(target: target)
-                    Self.pending = self
-                    self.expire(in: 8)
-                    self.announce(L10n.t("포인터를 확인하세요. ", "Check the pointer. ") + direction)
-                } else {
-                    self.stop(ok ? direction : direction + L10n.t(" 포인터 이동은 확인되지 않았어요.",
-                                                                  " I couldn’t confirm the pointer moved."), speak: true)
-                }
-            })
-        }
-    }
-
     fileprivate func reserveClick() throws -> UUID {
         guard Self.pending === self, canRead, allowClick, pointer?.ready == true,
               let ticket = window?.reserve() else { throw ClickFailure.unavailable }
@@ -180,7 +246,10 @@ import Vision
     }
 
     fileprivate func cancelClick(_ ticket: UUID, reason: String) {
-        if window?.ticket == ticket { stop(reason) }
+        if window?.ticket == ticket {
+            clearAction()
+            message = reason
+        }
     }
 
     /// Require a real post-confirmation frame. A cached image, even if unchanged, cannot authorize a click.
@@ -212,7 +281,9 @@ import Vision
                         && self.revision == before && (0...1.5).contains(currentAge) && !Task.isCancelled
                 }
                 guard acknowledged, window?.ticket == ticket else { throw ClickFailure.uncertain }
-                stop(L10n.t("보드가 한 번 클릭했다고 응답했어요.", "The board reported one click."))
+                clearAction()
+                clicks += 1
+                message = L10n.t("보드가 한 번 클릭했다고 응답했어요.", "The board reported one click.")
                 return
             }
             try await Task.sleep(for: .milliseconds(60))
@@ -229,20 +300,21 @@ import Vision
             let note: String
             if self.window?.spent == true { note = L10n.t("클릭 결과를 확인하지 못했어요. 화면을 확인하세요.",
                                                           "I couldn’t confirm the click. Check your screen.") }
-            else if self.window != nil { note = L10n.t("클릭 대기 시간이 끝났어요.", "The time to confirm a click has expired.") }
-            else { note = L10n.t("시간 안에 안내를 마치지 못했어요.", "Guidance timed out.") }
+            else { note = L10n.t("실시간 세션이 만료됐어요.", "The live session expired.") }
             self.stop(note, speak: self.reading)
         }
     }
 
     func stop(_ note: String = L10n.t("안내를 중단했어요.", "Guidance stopped."), speak: Bool = false) {
-        if Self.pending === self { Self.pending = nil }
+        if Self.live === self { Self.live = nil }
+        clearAction()
+        sharing = false
+        queued = nil
         allowClick = false
         window = nil
         displayTime = nil
         running = false
         reading = false
-        moving = false
         limit?.cancel()
         analysis?.cancel()
         frame = nil
@@ -257,6 +329,7 @@ import Vision
     }
 
     private func announce(_ note: String) {
+        voice.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: note)
         utterance.voice = AVSpeechSynthesisVoice(language: L10n.speechID)
         voice.delegate = self
@@ -415,6 +488,51 @@ struct SmartusePointerClick: AppIntent {
         }
         let response = LocalizedStringResource("보드가 한 번 클릭했다고 응답했어요.", locale: L10n.locale)
         return .result(dialog: IntentDialog(response))
+    }
+}
+
+@available(iOS 27.0, *)
+private enum MoveFailure: LocalizedError {
+    case unavailable, restricted, ambiguous, missing, syntax
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: return L10n.t("공유와 보드 상태를 확인하고 이전 동작이 끝날 때까지 기다리세요.",
+                                         "Check sharing and board status. Wait for the previous command to finish.")
+        case .restricted: return L10n.t("이 화면에서는 안전하게 이동할 수 없어요.", "Movement blocked on this screen.")
+        case .ambiguous: return L10n.t("같은 문구가 여러 개이거나 인식이 불확실해요.", "The label is repeated or unclear.")
+        case .missing: return L10n.t("화면에서 찾지 못했어요.", "Couldn’t find the label on screen.")
+        case .syntax: return L10n.t("‘왼쪽 24’ 또는 ‘배터리 찾아줘’처럼 말하세요.", "Try “left 24” or “find Battery”.")
+        }
+    }
+}
+
+@available(iOS 27.0, *)
+struct SmartusePointerMove: AppIntent {
+    static let title: LocalizedStringResource = "실시간 포인터 이동"
+    static var supportedModes: IntentModes { .background }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "이동 명령") var command: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        guard systemContext.currentMode == .background, let session = GuideSession.live else {
+            throw MoveFailure.unavailable
+        }
+        guard let parsed = GuidePolicy.LiveCommand.parse(command) else { throw MoveFailure.syntax }
+        try await session.perform(parsed)
+        return .result()
+    }
+}
+
+@available(iOS 27.0, *)
+struct SmartusePointerStop: AppIntent {
+    static let title: LocalizedStringResource = "실시간 포인터 중지"
+    static var supportedModes: IntentModes { .background }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        GuideSession.live?.stop()
+        return .result()
     }
 }
 #endif

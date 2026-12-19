@@ -68,4 +68,44 @@ final class BrowserTests: XCTestCase {
         XCTAssertNil(driver.approval)
         XCTAssertEqual(driver.status, "stop")
     }
+
+    func testPointerTourCompletesAndStaysOffline() async throws {
+        let driver = Browser(url: nil, initial: "", sandboxDemo: true)
+        driver.web.frame = CGRect(x: 0, y: 0, width: 375, height: 420)
+        try await waitFor { !driver.loading }
+        XCTAssertFalse(driver.busy)
+        XCTAssertFalse(driver.completed)
+        driver.showDemo()
+        try await waitFor { !driver.loading && !driver.busy }
+        XCTAssertTrue(driver.completed, driver.status)
+        XCTAssertNil(driver.approval)
+        driver.open(try XCTUnwrap(URL(string: "https://example.org")))
+        XCTAssertTrue(driver.address.isEmpty)
+        XCTAssertFalse(driver.loading)
+    }
+
+    func testPointerClickRechecksTheVisibleControl() async throws {
+        let driver = try await page()
+        driver.run(L10n.t("강릉 찾아줘", "Find Gangneung"), mode: .local)
+        try await waitFor { !driver.busy }
+        driver.clickPointer()
+        try await waitFor { !driver.busy }
+        let approval = try XCTUnwrap(driver.approval, driver.status)
+        XCTAssertEqual(approval.element?.label, L10n.t("강릉", "Gangneung"))
+        driver.confirm(approval)
+        try await waitFor { !driver.busy }
+        let title = try await driver.web.evaluateJavaScript("document.querySelector('h1').innerText") as? String
+        XCTAssertEqual(title, L10n.t("강릉 산책 코스", "Gangneung walking route"))
+    }
+
+    func testPointerBounds() {
+        var p = PointerPosition()
+        p.move(CGSize(width: 30, height: -40), over: .zero)
+        XCTAssertEqual(p, PointerPosition())
+        p.move(CGSize(width: 400, height: -200), over: CGSize(width: 100, height: 100))
+        XCTAssertLessThan(p.x, 1)
+        XCTAssertGreaterThan(p.x, 0.99)
+        XCTAssertGreaterThan(p.y, 0)
+        XCTAssertLessThan(p.y, 0.01)
+    }
 }

@@ -50,11 +50,17 @@ struct Disclosure: Identifiable {
     @Published var address = ""
     @Published var lastGoal = ""
     @Published var history: [String] = []
+    @Published var cursor = PointerPosition(x: 0.18, y: 0.52)
+    @Published var pressing = false
+    @Published var completed = false
+    private let sandboxDemo: Bool
+    private var demoVisible = false
     private var epoch = 0
     private var operation: Task<Void, Never>?
     private var initialCommand: String
 
-    init(url: URL?, initial: String) {
+    init(url: URL?, initial: String, sandboxDemo: Bool = false) {
+        self.sandboxDemo = sandboxDemo
         initialCommand = initial
         let settings = WKWebViewConfiguration()
         settings.websiteDataStore = .nonPersistent()
@@ -67,7 +73,7 @@ struct Disclosure: Identifiable {
         super.init()
         web.navigationDelegate = self
         web.allowsBackForwardNavigationGestures = true
-        if let url { open(url) }
+        if let url, !sandboxDemo { open(url) }
         else { practice() }
     }
 
@@ -82,7 +88,7 @@ struct Disclosure: Identifiable {
     }
 
     func open(_ url: URL) {
-        guard Local.https(url.absoluteString) != nil else { status = L10n.t("HTTPS 주소만 열 수 있어요.", "Only HTTPS addresses are supported."); return }
+        guard !sandboxDemo, Local.https(url.absoluteString) != nil else { status = L10n.t("HTTPS 주소만 열 수 있어요.", "Only HTTPS addresses are supported."); return }
         abort()
         lastGoal = ""
         history = []
@@ -93,7 +99,7 @@ struct Disclosure: Identifiable {
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url, navigationAction.targetFrame != nil,
-              url.absoluteString == "about:blank" || Local.https(url.absoluteString) != nil else {
+              url.absoluteString == "about:blank" || (!sandboxDemo && Local.https(url.absoluteString) != nil) else {
             decisionHandler(.cancel)
             return
         }
@@ -111,6 +117,10 @@ struct Disclosure: Identifiable {
         domain = web.url?.host ?? L10n.t("연습 페이지", "Practice page")
         address = web.url?.scheme == "https" ? web.url!.absoluteString : ""
         status = address.isEmpty ? L10n.t("‘강릉 찾아줘’라고 말해 보세요.", "Try “Find Gangneung”.") : L10n.t("보이는 버튼이나 입력란을 말해 보세요.", "Name a visible button or text field.")
+        if sandboxDemo {
+            if demoVisible { playDemo() }
+            return
+        }
         if !initialCommand.isEmpty {
             let command = initialCommand
             initialCommand = ""
@@ -133,6 +143,7 @@ struct Disclosure: Identifiable {
         epoch += 1
         operation?.cancel()
         operation = nil
+        pressing = false
         busy = false
         disclosure = nil
         approval = nil
@@ -203,6 +214,7 @@ struct Disclosure: Identifiable {
             return
         }
         if let target {
+            try await aim(target.id, current: current)
             try await operate(id: target.id, action: "find", text: "")
             guard current == epoch else { return }
             if step.action == .find { status = L10n.t("‘\(target.label)’ 위치를 표시했어요.", "Highlighted “\(target.label)”."); return }
@@ -252,6 +264,117 @@ struct Disclosure: Identifiable {
                 history = Array((history + [String(item.title.prefix(75))]).suffix(6))
                 status = L10n.t("동작 요청 · \(item.title)", "Action requested · \(item.title)")
             } catch { if epoch == item.epoch { status = error.localizedDescription } }
+        }
+    }
+}
+
+extension Browser {
+    private func aim(_ id: Int, current: Int) async throws {
+        let answer = try await web.callAsyncJavaScript("return smartuse.aim(id)", arguments: ["id": id],
+                                                       in: nil, contentWorld: .defaultClient)
+        guard current == epoch, let point = answer as? [NSNumber], point.count == 2,
+              point.allSatisfy({ (0...1).contains($0.doubleValue) }) else { throw Issue.stale }
+        let next = PointerPosition(x: point[0].doubleValue, y: point[1].doubleValue)
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.18)) { cursor = next }
+    }
+
+    func movePointer(_ delta: CGSize) {
+        guard !busy, !loading, approval == nil, disclosure == nil else { return }
+        cursor.move(delta, over: CGSize(width: 185, height: 178))
+    }
+
+    /// Manual clicks use the same isolated element snapshot and review policy as typed commands.
+    func clickPointer() {
+        guard !busy, !loading, approval == nil, disclosure == nil else { return }
+        abort()
+        let current = epoch
+        busy = true
+        operation = Task {
+            defer { if epoch == current { busy = false; pressing = false } }
+            do {
+                let elements = try await inspect()
+                guard epoch == current else { return }
+                let value = try await web.callAsyncJavaScript("return smartuse.hit(x,y)",
+                    arguments: ["x":cursor.x, "y":cursor.y], in: nil, contentWorld: .defaultClient)
+                guard epoch == current else { return }
+                guard let id = value as? Int, let item = elements.first(where: { $0.id == id }), !item.editable
+                else { status = L10n.t("버튼이나 링크를 가리켜 주세요.", "Point at a button or link."); return }
+                let proposal = Proposal(action: .tap, id: id)
+                if sandboxDemo {
+                    _ = try proposal.checked(in: elements)
+                    try await demoStep(proposal, current: current)
+                    completed = false
+                    status = L10n.t("‘\(item.label)’ 클릭", "Clicked “\(item.label)”")
+                } else {
+                    try await offer(proposal, items: elements, goal: item.label, remote: false, current: current)
+                }
+            } catch { if epoch == current { status = error.localizedDescription } }
+        }
+    }
+
+    // Only the dedicated, navigation-locked offline document can run without confirmation sheets.
+    private func demoStep(_ step: Proposal, current: Int) async throws {
+        guard current == epoch, sandboxDemo, web.url?.absoluteString == "about:blank",
+              let id = step.id, step.action == .tap || step.action == .type else { throw Issue.stale }
+        pressing = true
+        try await operate(id: id, action: step.action.rawValue, text: step.text)
+        try await Task.sleep(for: .milliseconds(110))
+        guard current == epoch else { throw Issue.stale }
+        pressing = false
+    }
+
+    func showDemo() {
+        guard sandboxDemo else { return }
+        demoVisible = true
+        guard !loading else { return }
+        if web.url == nil { practice() }
+        else { playDemo() }
+    }
+
+    func hideDemo() {
+        demoVisible = false
+        abort()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        abort()
+        if sandboxDemo { practice() }
+        else { loading = false; status = L10n.t("페이지를 다시 열어 주세요.", "Please reload the page.") }
+    }
+
+    func playDemo() {
+        guard sandboxDemo, demoVisible, !loading else { return }
+        abort()
+        completed = false
+        status = L10n.t("시연을 준비하고 있어요.", "Preparing the demo…")
+        let current = epoch
+        busy = true
+        operation = Task {
+            defer { if epoch == current { busy = false; pressing = false } }
+            let steps = [L10n.t("강릉 눌러줘", "Tap Gangneung"), L10n.t("목록 눌러줘", "Tap List"),
+                         L10n.t("제주 입력해 줘", "Type Jeju"), L10n.t("제주 눌러줘", "Tap Jeju")]
+            do {
+                // Reuse the already-loaded bundled page, including on Replay. Rebuild only the trip list.
+                guard web.url?.absoluteString == "about:blank" else { throw Issue.stale }
+                _ = try await web.evaluateJavaScript("list(); document.querySelector('main>p').hidden=true; window.scrollTo(0,0); true")
+                try Task.checkCancellation()
+                for (index, goal) in steps.enumerated() {
+                    guard epoch == current else { return }
+                    status = "\(index + 1) / \(steps.count)   \(goal)"
+                    let elements = try await inspect()
+                    let step = try Local.propose(goal, on: elements)
+                    guard epoch == current, let target = try step.checked(in: elements) else { throw Issue.stale }
+                    try await aim(target.id, current: current)
+                    try await operate(id: target.id, action: "find", text: "")
+                    try await Task.sleep(for: .milliseconds(340))
+                    try await demoStep(step, current: current)
+                    try await Task.sleep(for: .milliseconds(220))
+                }
+                let heading = try await web.evaluateJavaScript("document.querySelector('h1').innerText")
+                guard epoch == current, heading as? String == L10n.t("제주 산책 코스", "Jeju walking route") else { throw Issue.stale }
+                completed = true
+                status = L10n.t("제주 산책 코스를 열었어요.", "Opened the Jeju walking route.")
+            } catch { if epoch == current { status = error.localizedDescription } }
         }
     }
 }

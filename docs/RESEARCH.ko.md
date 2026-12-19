@@ -33,6 +33,13 @@ ESP32는 필요 없다. [설치 안내][17]에 따르면 같은 스마트폰에�
 | [Opendive][44] · [MIT][31]<br>Linux, macOS·Windows 실험판, Android | [데스크톱의 네 가지 모드][32]와 별도로 [Android 모듈][33]은 Gemini Live와 OpenAI Realtime을 지원한다. Android는 [화면 변화와 발화 여부][34]에 따라 전송 주기를 조절하고 새 발화에 반응해 입력을 중단한다. | 전송하는 화면 수와 전송 내용의 민감도는 별도로 점검한다. 화면을 적게 보내도 내용은 그대로 노출될 수 있다. |
 | [OpenSkydive][45] · [MIT][35]<br>macOS | [안내 모드][36]에서는 입력 명령을 표시용 동작으로 바꾼다. [연습용 메모장][37]은 실제 데스크톱과 분리된 상태를 쓴다. | 안내와 실행의 차이를 코드에서 강제하고, 권한 요청 전에 안전하게 연습할 공간을 둔다. |
 
+## 영상에서 확인할 수 있는 범위
+
+- [iPhone 출시 영상](https://x.com/notf/status/2134140703123083566)의 15초 부근 채팅 장면에는 모의 화면 표시가 있다. [성능 기록](https://github.com/notef-neighbor/musedive-iphone/blob/4a17b75b01df24ec6d26a24dd0692dae7cb1669f/docs/PERFORMANCE.md#L5-L35)에서 음성 요청 준비에 걸린 시간과 화면 탐색부터 실제 클릭까지 걸린 시간은 별도 측정 항목이다. 이 수치를 Smartuse의 응답 속도로 사용할 수 없다.
+- 두 출시 글이 인용한 [실제 연결 방식 소개 영상](https://x.com/notf/status/2133346607924179141)의 40초 부근에는 iPhone과 ESP32가 Bluetooth로 연결되며 마우스와 키보드 신호를 보드가 전달하는 과정이 나온다. [보드 통신 규격](https://github.com/notef-neighbor/musedive-iphone/blob/4a17b75b01df24ec6d26a24dd0692dae7cb1669f/docs/BOARD-PROTOCOL.md#L12-L35)에는 이동과 클릭이 별개 명령으로 정의되어 있다.
+- [Android 출시 글](https://x.com/notf/status/2133752345016291637)의 이미지는 화면 위 캐릭터의 모습이다. 실제로 다른 앱이 클릭을 받았는지 확인하려면 대상 앱의 결과를 검사해야 한다.
+- [Apple 개발자 기술지원 답변](https://developer.apple.com/forums/thread/858265)에 따르면 iOS 앱은 HID over GATT 서비스를 게시할 수 없다. 외부 보드가 없는 iPhone에서 시스템 포인터로 움직이고 클릭하는 한 가지 방법은 [머리 추적](https://support.apple.com/ko-kr/guide/iphone/iph9c3dc17cf/27/ios/27)이다.
+
 ## Smartuse 실기기 검증 제안
 
 다음은 실기기에서 확인할 시나리오와 기대하는 동작이다. 실제 측정 결과는 포함하지 않았다.

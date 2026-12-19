@@ -28,6 +28,7 @@
 		D48CC85541ADB54662E59642 /* WebWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F39ACA5274588DCE920625D /* WebWorkspace.swift */; };
 		D677C5954A3BF8F51C8CBB95 /* GuideSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF49958D1BAC1C9ADDA5EEC /* GuideSession.swift */; };
 		E10FA8A1FBE2096C12F7ED3C /* BridgeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD7183D3F3D7DCAC65EE1520 /* BridgeView.swift */; };
+		E395A82D2FD4E3AEDA7CE729 /* PointerPad.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504E7A9B3BA1F6720143C329 /* PointerPad.swift */; };
 		EB59FDBBBA5C35A845B6C9BC /* Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2593628BF40C815A50391EB5 /* Commands.swift */; };
 		F41D543847FC7FDBB4FB93C8 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 765633E08ECBBF1B24E1EA0A /* Theme.swift */; };
 		FB9AE62EE38ED13CED34E820 /* GuidePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AB9EED95B9297A441E52D4C /* GuidePolicyTests.swift */; };
@@ -63,6 +64,7 @@
 		45204B8E7064D36556196F8C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		48CD6B1252F96D2EBEDFDE1F /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
 		4F6910C780A7F066DB9D6780 /* SmartuseUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartuseUITests.swift; sourceTree = "<group>"; };
+		504E7A9B3BA1F6720143C329 /* PointerPad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointerPad.swift; sourceTree = "<group>"; };
 		5282BCC4D40A612509BADC91 /* Planner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Planner.swift; sourceTree = "<group>"; };
 		5E64EF3ED87B15744EE20392 /* Controls.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = Controls.js; sourceTree = "<group>"; };
 		5F39ACA5274588DCE920625D /* WebWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebWorkspace.swift; sourceTree = "<group>"; };
@@ -98,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				692679098FE76640E380BDA5 /* Assets.xcassets */,
+				504E7A9B3BA1F6720143C329 /* PointerPad.swift */,
 				284478CD964FC4B90DB5B4E5 /* PrivacyInfo.xcprivacy */,
 				2A49388A037D5A2694829EED /* ScreenshotView.swift */,
 				0FC8F2F366705FB58B2EF4D3 /* SmartuseApp.swift */,
@@ -323,6 +326,7 @@
 				24B773FDEE22F6FEFEB1A1F2 /* L10n.swift in Sources */,
 				CD7C11F8D4B880D5501FBB57 /* OnDevice.swift in Sources */,
 				D3A5AD4BA23DDA1E87407ABD /* Planner.swift in Sources */,
+				E395A82D2FD4E3AEDA7CE729 /* PointerPad.swift in Sources */,
 				6BC61D1AFCB470FBD49B48A3 /* ScreenshotView.swift in Sources */,
 				9C663F8563A19C76609A65EE /* SmartuseApp.swift in Sources */,
 				F41D543847FC7FDBB4FB93C8 /* Theme.swift in Sources */,
@@ -385,6 +389,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SMARTUSE_BUNDLE)";
 				SDKROOT = iphoneos;
 				SMARTUSE_BRIDGE = NO;
+				"SMARTUSE_BRIDGE[sdk=iphoneos27*]" = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(BRIDGE_SWIFT_$(SMARTUSE_BRIDGE))";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -441,6 +446,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SMARTUSE_BUNDLE)";
 				SDKROOT = iphoneos;
 				SMARTUSE_BRIDGE = NO;
+				"SMARTUSE_BRIDGE[sdk=iphoneos27*]" = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(BRIDGE_SWIFT_$(SMARTUSE_BRIDGE))";
 				TARGETED_DEVICE_FAMILY = 1;
 			};

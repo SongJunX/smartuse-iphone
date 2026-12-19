@@ -83,6 +83,35 @@ final class SmartuseUITests: XCTestCase {
         }
     }
 
+    @MainActor func testEnglishPointerDemo() { pointerDemo(english: true) }
+    @MainActor func testKoreanPointerDemo() { pointerDemo(english: false) }
+
+    @MainActor
+    private func pointerDemo(english: Bool) {
+        let app = launch(english: english)
+        XCTAssertTrue(app.buttons["home.assistive"].exists)
+        XCTAssertTrue(app.buttons["home.esp32"].exists)
+        if english {
+            let pad = app.buttons["pointer.pad"]
+            XCTAssertTrue(pad.waitForExistence(timeout: 12))
+            let middle = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: -70, dy: 0)))
+            pad.tap()
+        } else {
+            app.buttons["home.demo"].tap()
+        }
+        let done = app.staticTexts.matching(NSPredicate(format: "identifier == 'demo.status' AND label CONTAINS %@",
+                                                          english ? "Opened the Jeju" : "제주 산책 코스를 열었어요")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 60))
+        snapshot(english ? "Demo-en" : "Demo-ko")
+        app.buttons["demo.replay"].tap()
+        let stop = app.buttons["demo.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 20))
+        stop.tap()
+        XCTAssertTrue(app.buttons["demo.replay"].waitForExistence(timeout: 15))
+        XCTAssertFalse(done.exists)
+    }
+
     @MainActor private func snapshot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name

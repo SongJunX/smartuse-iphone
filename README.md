@@ -2,14 +2,20 @@
 
 한국어 · [English](README.en.md) · [Smartuse for Android](https://github.com/SongJunX/smartuse-android)
 
-**“강릉 찾아줘.”** 웹페이지에서 강릉 버튼에 테두리가 생깁니다. **“강릉 눌러줘.”** 대상을 확인하고 한 번 실행하면 산책 코스가 열립니다.
+손가락으로 패드를 밀어 포인터를 움직이고, 탭해서 가리킨 기능을 엽니다. 한국어와 영어로 명령할 수 있습니다. iOS 17부터 앱 안의 트랙패드, 웹 작업실, 스크린샷 검색을 사용할 수 있습니다.
 
-한국어와 영어 음성 또는 텍스트로 화면에서 항목을 찾고 한 단계씩 조작하는 iPhone 앱입니다. 기본 기능은 계정, API 키, 별도 장비 없이 시작할 수 있습니다. iOS 17 이상에서 실행됩니다.
+## 바로 움직여 보기
+
+- **앱 안에서 조작**의 아래쪽 패드에서 손가락을 왼쪽으로 밀고 한 번 탭하세요. **자동 시연**에서 포인터가 강릉 여행을 열고 목록으로 돌아와 제주를 입력한 뒤 제주 코스를 엽니다. 화면 제목까지 확인하면 완료됩니다. 도중에 패드를 밀면 바로 직접 조작으로 바뀝니다. 시연은 앱에 포함된 오프라인 문서에서만 자동으로 동작합니다.
+- **웹 작업실** 오른쪽 위의 마우스 아이콘으로 트랙패드를 엽니다. 가리킨 버튼을 클릭하면 대상이 맞는지 확인한 뒤 실행합니다. 웹사이트에 보이는 버튼 이름으로 말하거나 입력해도 됩니다.
+- **다른 앱에서 조작**에서 [AssistiveTouch](https://support.apple.com/ko-kr/guide/iphone/iph96b21954/ios) 상태를 확인하세요. iOS 26 이상에서는 바로 설정 창을 열 수 있습니다. 마우스나 호환 보드를 연결하면 iOS가 시스템 포인터를 표시합니다.
+- **ESP32 실시간 포인터**는 실제 iPhone과 보드가 필요합니다. [실시간 설정과 단축어](docs/BRIDGE.ko.md)를 읽고, 실수로 눌러도 안전한 화면에서 먼저 시험하세요. 실기기와 보드의 조합은 아직 확인하지 못했습니다.
+- **iPhone만 있을 때**는 iOS 26 이상에서 [설정 → 손쉬운 사용 → 머리 추적](https://support.apple.com/ko-kr/guide/iphone/iph9c3dc17cf/27/ios/27)을 켜면 다른 앱에서도 머리로 포인터를 움직이고 잠시 멈춰 탭할 수 있습니다. 이 기능은 iOS가 제공합니다.
 
 <p align="center">
-  <img src="docs/home.png" width="32%" alt="마이크와 명령창이 있는 Smartuse 홈">
+  <img src="docs/home.png" width="32%" alt="AssistiveTouch 설정과 트랙패드가 있는 Smartuse 홈">
   <img src="docs/find.png" width="32%" alt="웹 작업실에서 강릉 버튼을 표시한 화면">
-  <img src="docs/scan.png" width="32%" alt="스크린샷에서 배터리 위치를 찾은 화면">
+  <img src="docs/demo.png" width="32%" alt="자동 시연에서 제주 산책 코스를 연 화면">
 </p>
 
 [공개 프로젝트 8개 비교](docs/RESEARCH.ko.md) · [실시간 화면 가이드](docs/BRIDGE.ko.md) · [데이터 처리와 한계](SECURITY.md) · [AI 서버](server/README.md) · [검증 기록](docs/TESTING.md)
@@ -20,7 +26,7 @@
 
 텍스트 명령은 두 언어를 모두 인식합니다. 영어 연습 페이지에서는 **Find Gangneung → Tap Gangneung → Run once**를 눌러 보세요. 외부 웹페이지에서는 화면에 적힌 이름을 그대로 사용하세요.
 
-## 먼저 써 보기
+## 웹 작업실과 스크린샷 사용하기
 
 1. **웹 작업실**을 엽니다. 내장된 주말 여행 페이지는 네트워크 없이 동작합니다.
 2. **강릉 찾아줘**를 누르거나 말해 보세요. 버튼이 강조됩니다. 이어서 **강릉 눌러줘 → 한 번 실행**을 선택하세요. [확인 화면](docs/confirm.png)과 [결과](docs/trip.png)를 비교해 보세요.
@@ -37,14 +43,16 @@
 | iOS 17 이상 | 앱 안의 웹페이지에서 찾기, 탭, 검색·텍스트 입력, 스크롤, 뒤로 가기. 선택한 사진에서 한국어·영어 글자와 위치 찾기. 지도 검색과 단축어 실행 요청. |
 | iOS 26 이상, 선택한 언어의 Apple Intelligence 모델이 준비된 기기 | 웹 작업실에서 [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels)를 이용해 다음 동작 한 개를 기기에서 제안합니다. |
 | 직접 운영하는 선택형 서버 | 검토한 웹 항목 이름과 요청을 전송해 다음 동작을 제안받습니다. OpenAI API 키는 서버에만 둡니다. |
-| iOS 27 이상 실기기와 `SMARTUSE_BRIDGE=YES` 빌드 | [화면 가이드](docs/BRIDGE.ko.md)에서 전체 화면 공유 동의 후 다른 앱의 글자 위치를 한 번 읽어 줍니다. 실험 기능입니다. |
-| 실시간 가이드와 호환 ESP32, AssistiveTouch | 외부 포인터로 위치를 가리킵니다. 별도로 허용하고 단축어에서 확인한 경우에만 같은 위치를 다시 검사해 한 번 클릭을 요청합니다. |
+| iOS 27 이상 실기기와 `SMARTUSE_BRIDGE=YES` 빌드 | [화면 가이드](docs/BRIDGE.ko.md)에서 전체 화면 공유 동의 후 최대 5분 동안 단축어로 다른 앱의 글자 위치를 반복해서 찾습니다. 실험 기능입니다. |
+| 실시간 가이드와 호환 ESP32, AssistiveTouch | 트랙패드와 상대 이동 명령으로 포인터를 움직입니다. 별도로 허용하고 단축어에서 확인한 경우에만 같은 위치를 다시 검사해 한 번 클릭을 요청합니다. |
 
 **기본 빌드는 다른 앱에 임의로 터치나 키 입력을 보내지 않습니다.** 실시간 가이드에서 포인터의 실제 위치나 앞에 열린 앱의 신원까지 확인할 수는 없습니다. 보드와 실기기로 검증하기 전에는 민감한 화면에 사용하지 마세요.
 
 ## 빌드
 
 Xcode에서 `Smartuse.xcodeproj`를 열고 **Smartuse** 스킴과 iPhone 시뮬레이터를 고른 뒤 실행하세요. 외부 Swift 패키지는 없습니다. 빌드와 시뮬레이터 테스트에는 Xcode 27.2를 사용했습니다. 실기기 설치에는 Signing & Capabilities에서 본인의 개발 팀과 고유한 번들 ID를 지정하세요. 기본 번들 ID는 예시입니다.
+
+iOS 27 SDK로 실제 iPhone을 빌드할 때는 실시간 포인터가 기본으로 포함됩니다. 기능을 제외하려면 명령행에 `SMARTUSE_BRIDGE=NO`를 지정하세요.
 
 ```sh
 xcodebuild -project Smartuse.xcodeproj -scheme Smartuse \

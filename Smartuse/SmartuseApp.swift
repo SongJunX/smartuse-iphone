@@ -14,12 +14,13 @@ struct SmartuseApp: App {
 }
 
 private enum Page: Identifiable {
-    case browser(URL?, String), scan(String), guide, settings, examples
+    case browser(URL?, String), scan(String), guide, settings, examples, demo
     var id: String {
         switch self {
         case .browser: return "browser"
         case .scan: return "scan"
         case .guide: return "guide"
+        case .demo: return "demo"
         case .settings: return "settings"
         case .examples: return "examples"
         }
@@ -38,11 +39,13 @@ struct HomeView: View {
     @State private var command = ""
     @State private var page: Page?
     @State private var link: AppLink?
+    @State private var tour: Browser?
 
     private func launch(_ value: String) {
         guard !value.clean.isEmpty else { return }
         voice.stop()
         command = ""
+        if ["demo", "autodemo", "시연", "자동시연", "데모"].contains(value.key) { page = .demo; return }
         switch Local.route(value) {
         case .screenshot(let q): page = .scan(q)
         case .web(let url, let goal): page = .browser(url, goal)
@@ -64,40 +67,37 @@ struct HomeView: View {
                             .frame(width: 44, height: 44).background(.white, in: Circle())
                     }.accessibilityLabel(L10n.t("설정", "Settings")).accessibilityIdentifier("home.settings")
                 }.padding(.top, 12).padding(.bottom, 22)
-                VoiceHero(listening: voice.active) {
-                    voice.toggle(update: { command = $0 }, submit: launch)
-                }
-                CommandBar(text: $command, placeholder: L10n.t("명령 또는 웹 주소 입력", "Command or web address"), submit: { launch(command) })
-                    .padding(.top, 13)
+                SystemPointerSettings { page = .guide }
+                PointerLaunchpad(demo: { page = .demo }, board: { page = .guide }, web: { page = .browser(nil, "") })
+                    .padding(.top, 14)
+                CommandBar(text: $command, placeholder: L10n.t("명령 또는 웹 주소 입력", "Command or web address"), submit: { launch(command) },
+                           listening: voice.active, mic: { voice.toggle(update: { command = $0 }, submit: launch) })
+                    .padding(.top, 14)
                 if let issue = voice.issue {
-                    Text(issue).font(.footnote).foregroundStyle(Tone.muted).padding(.top, 12)
+                    Text(issue).font(.footnote).foregroundStyle(Tone.muted).padding(.top, 8)
                 }
-                HStack {
-                    Text(L10n.t("작업 공간", "Workspaces")).font(.title3.bold())
-                    Spacer()
+                HStack(spacing: 12) {
+                    Button { page = .scan("") } label: {
+                        Label(L10n.t("화면에서 찾기", "Screenshot"), systemImage: "text.viewfinder")
+                            .frame(maxWidth: .infinity, minHeight: 50).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                    }.accessibilityIdentifier("home.scan")
                     Button { page = .examples } label: {
-                        HStack(spacing: 4) {
-                            Text(L10n.t("명령 예시", "Examples")).font(.subheadline.weight(.semibold))
-                            Image(systemName: "chevron.right").font(.caption.bold())
-                        }.foregroundStyle(Tone.blue).frame(minHeight: 44)
+                        Label(L10n.t("명령 예시", "Examples"), systemImage: "text.bubble")
+                            .frame(maxWidth: .infinity, minHeight: 50).background(.white, in: RoundedRectangle(cornerRadius: 18))
                     }
-                }.padding(.top, 20).padding(.bottom, 7)
-                VStack(spacing: 0) {
-                    row(L10n.t("웹 작업실", "Web workspace"), L10n.t("화면에서 찾고, 누르고, 입력하기", "Find, tap and type on a page"), "safari.fill", Tone.blue, "web") {
-                        page = .browser(nil, "")
-                    }
-                    Divider().padding(.leading, 78)
-                    row(L10n.t("화면에서 찾기", "Find in a screenshot"), L10n.t("스크린샷 속 글자와 위치 확인", "Locate text in an image"), "text.viewfinder",
-                        Color(red: 0.01, green: 0.57, blue: 0.47), "scan") { page = .scan("") }
-                    Divider().padding(.leading, 78)
-                    row(L10n.t("화면 가이드", "Screen guide"), L10n.t("다른 앱의 화면 안내 설정", "Get guidance in another app"), "dot.scope",
-                        Color(red: 0.49, green: 0.29, blue: 0.94), "guide") { page = .guide }
-                }.background(.white, in: RoundedRectangle(cornerRadius: 26))
-                .shadow(color: Tone.ink.opacity(0.035), radius: 14, y: 6)
+                }.font(.subheadline.weight(.semibold)).padding(.top, 14)
             }.padding(.horizontal, 20).padding(.bottom, 22)
         }
         .foregroundStyle(Tone.ink).background(Tone.paper.ignoresSafeArea())
         .scrollDismissesKeyboard(.immediately)
+        .task {
+            // Start the offline document after the home screen is interactive.
+            // No actions run until the user presents PointerDemo.
+            try? await Task.sleep(for: .milliseconds(160))
+            if !Task.isCancelled && tour == nil && page == nil {
+                tour = Browser(url: nil, initial: "", sandboxDemo: true)
+            }
+        }
         .onChange(of: phase) { _, state in if state == .background { voice.stop() } }
         .sheet(item: $page) { screen in
             switch screen {
@@ -109,6 +109,7 @@ struct HomeView: View {
             case .browser(let url, let goal): WebWorkspace(url: url, initial: goal)
             case .scan(let query): ScreenshotView(initialQuery: query)
             case .guide: BridgeView()
+            case .demo: PointerDemo(prepared: tour)
             }
         }
         .onChange(of: page?.id) { _, p in if p != nil { voice.stop() } }
@@ -125,23 +126,6 @@ struct HomeView: View {
         }
     }
 
-    private func row(_ title: String, _ caption: String, _ icon: String, _ color: Color,
-                     _ key: String, _ tap: @escaping () -> Void) -> some View {
-        Button(action: tap) {
-            HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 23, weight: .medium))
-                    .frame(width: 47, height: 47)
-                    .foregroundStyle(color).background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(title).font(.headline)
-                    Text(caption).font(.subheadline).foregroundStyle(Tone.muted)
-                }
-                Spacer(minLength: 2)
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Tone.muted.opacity(0.65))
-            }.padding(17).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("home." + key)
-    }
 }
 
 struct SettingsView: View {

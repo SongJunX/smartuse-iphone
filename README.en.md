@@ -2,12 +2,20 @@
 
 [한국어](README.md) · English · [Smartuse for Android](https://github.com/SongJunX/smartuse-android)
 
-Smartuse locates text on a screenshot, highlights controls on a web page and asks before tapping or typing. Start with the built-in practice page. It works offline on iOS 17 and later, without an account or API key.
+Move the pointer with a finger and tap the trackpad to click. Smartuse accepts Korean and English. The in-app pointer, web workspace and screenshot tools work on iOS 17 or later.
+
+## Start with the pointer
+
+- Slide left on the home trackpad and tap to select **Auto demo**. The pointer opens Gangneung, returns to the list, types Jeju and opens the matching trip. Smartuse checks the final page title. Move the pointer to take over. Automatic steps run only on a bundled offline document.
+- In **Web**, use the mouse icon to show the trackpad. Point at a button or link, tap, then check the action before running it.
+- For a system pointer, check **AssistiveTouch** on the home screen. On iOS 26 or later this opens [Apple’s pointer settings](https://support.apple.com/guide/iphone/iph96b21954/ios). Pair a mouse or compatible board.
+- The [ESP32 live pointer](docs/BRIDGE.ko.md#live-pointer) supports direct movement and clicks from the board trackpad. In another app, use the Shortcuts actions during a sharing session of up to five minutes. The physical iPhone and board combination still needs testing.
+- With only your iPhone, try [Settings → Accessibility → Head Tracking](https://support.apple.com/guide/iphone/iph9c3dc17cf/ios) on iOS 26 or later. The iOS pointer follows your head and can click when you dwell. This system feature works independently of Smartuse.
 
 <p align="center">
-  <img src="docs/home-en.png" width="32%" alt="Smartuse home with a microphone and command field">
+  <img src="docs/home-en.png" width="32%" alt="Smartuse with AssistiveTouch setup and trackpad">
   <img src="docs/find-en.png" width="32%" alt="Gangneung highlighted on the practice page">
-  <img src="docs/scan-en.png" width="32%" alt="Battery located in a sample screenshot">
+  <img src="docs/demo-en.png" width="32%" alt="Completed pointer demo on Jeju walking route">
 </p>
 
 ## Pick a language
@@ -35,6 +43,8 @@ The Korean practice page uses **강릉 찾아줘**, **강릉 눌러줘**, **목�
 ## Build and verify
 
 Open `Smartuse.xcodeproj` in Xcode, choose the **Smartuse** scheme and run on an iPhone simulator. For a physical device, choose your team and set a unique `SMARTUSE_BUNDLE` value. The checked-in bundle ID is an example. Xcode 27.2 was used for development. No third-party Swift packages are required.
+
+When building with the iOS 27 device SDK, the live pointer is included by default. Pass `SMARTUSE_BRIDGE=NO` on the command line to omit it.
 
 ```sh
 Scripts/test.sh

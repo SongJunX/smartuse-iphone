@@ -64,5 +64,22 @@
     }
     return false
   }
-  globalThis.smartuse = { inspect, use }
+  function aim(id) {
+    const ref = refs[id - 1]
+    if (!ref || describe(ref.node)?.signature !== ref.signature) return null
+    const b = ref.node.getBoundingClientRect()
+    const v = window.visualViewport
+    const x = (Math.max(v.offsetLeft, b.left) + Math.min(v.offsetLeft + v.width, b.right))/2
+    const y = (Math.max(v.offsetTop, b.top) + Math.min(v.offsetTop + v.height, b.bottom))/2
+    if (!ref.node.contains(document.elementFromPoint(x,y))) return null
+    return [(x-v.offsetLeft)/v.width,(y-v.offsetTop)/v.height]
+  }
+  function hit(x,y) {
+    const v = window.visualViewport
+    const node = document.elementFromPoint(v.offsetLeft + x*v.width, v.offsetTop + y*v.height)
+    if (!node) return 0
+    const index = refs.findIndex(ref => ref.node.contains(node) && ref.signature === describe(ref.node)?.signature)
+    return index + 1
+  }
+  globalThis.smartuse = { inspect, use, aim, hit }
 })()

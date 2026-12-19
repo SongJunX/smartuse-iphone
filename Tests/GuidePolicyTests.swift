@@ -94,4 +94,40 @@ final class GuidePolicyTests: XCTestCase {
             XCTAssertFalse(window.consume(ticket: id, recheck: .target(point), fresh: true))
         }
     }
+
+    func testLiveCommandsAreBilingualAndCannotInvokeClickOrRawMotion() {
+        typealias Command = GuidePolicy.LiveCommand
+        XCTAssertEqual(Command.parse("배터리 찾아줘"), .find("배터리"))
+        XCTAssertEqual(Command.parse("Find Battery"), .find("battery"))
+        XCTAssertEqual(Command.parse("위로"), .move(0, -36))
+        XCTAssertEqual(Command.parse("move LEFT 24."), .move(-24, 0))
+        XCTAssertEqual(Command.parse("오른쪽 240"), .move(240, 0))
+        XCTAssertEqual(Command.parse("down 1"), .move(0, 1))
+        XCTAssertEqual(Command.parse("중지"), .stop)
+        XCTAssertEqual(Command.parse("Stop!"), .stop)
+        for value in ["click", "클릭", "tap", "approve", "결제", "up -1", "left 0", "down 241",
+                      "down 20 20", "up a", "left 5\nclick"] {
+            XCTAssertNil(Command.parse(value), value)
+        }
+        XCTAssertEqual(Command.parse("move 5 5 9"), .find("move 5 5 9"))
+    }
+
+    func testTrackpadCoalescesBoundsAndDropsOldMotion() throws {
+        var buffer = GuidePolicy.MotionBuffer()
+        let now = ContinuousClock.now
+        buffer.add(CGSize(width: 12, height: 5), gain: 1, at: now)
+        buffer.add(CGSize(width: -4, height: 7), gain: 1, at: now)
+        let step = try XCTUnwrap(buffer.take(at: now))
+        XCTAssertEqual(step.x, 8)
+        XCTAssertEqual(step.y, 12)
+        XCTAssertNil(buffer.take(at: now))
+        buffer.add(CGSize(width: 9999, height: -9999), gain: 1, at: now)
+        let limited = try XCTUnwrap(buffer.take(at: now))
+        XCTAssertEqual(limited.x, 96)
+        XCTAssertEqual(limited.y, -96)
+        buffer.add(CGSize(width: 8, height: 2), gain: 1, at: now)
+        XCTAssertNil(buffer.take(at: now.advanced(by: .milliseconds(151))))
+        buffer.add(CGSize(width: CGFloat.infinity, height: 5), gain: 1)
+        XCTAssertNil(buffer.take())
+    }
 }
