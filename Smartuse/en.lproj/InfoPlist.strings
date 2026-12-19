@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "Tap the microphone to give one voice command, such as Find Gangneung.";
+"NSSpeechRecognitionUsageDescription" = "Transcribe English or Korean voice commands on your iPhone.";
+"NSLocalNetworkUsageDescription" = "Connect to the Smartuse server you specify on your local network.";
+"NSBluetoothAlwaysUsageDescription" = "Point to an item using your paired ESP32 and, if you confirm, click it once.";
+"NSScreenCaptureUsageDescription" = "Share the screen to find a label on your iPhone. No video is saved or sent to a server.";

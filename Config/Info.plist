@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key><string>Smartuse</string>
+    <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
+    <key>CFBundleVersion</key><string>2</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>CFBundleDevelopmentRegion</key><string>ko</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>마이크 버튼을 누르면 한 번의 음성 명령을 듣습니다.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>영어 또는 한국어로 말한 명령을 iPhone에서 텍스트로 바꿉니다.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>직접 지정한 네트워크의 Smartuse 서버에 연결합니다.</string>
+    <key>SmartuseBridgeEnabled</key><string>$(SMARTUSE_BRIDGE)</string>
+#if SMARTUSE_ENABLED
+    <key>NSBluetoothAlwaysUsageDescription</key><string>선택한 ESP32로 항목을 가리키고, 별도로 확인하면 한 번 클릭합니다.</string>
+    <key>NSScreenCaptureUsageDescription</key><string>공유를 시작하면 이 기기에서 화면 속 글자의 위치를 찾습니다. 녹화나 전송은 하지 않습니다.</string>
+    <key>UIBackgroundModes</key><array><string>audio</string><string>bluetooth-central</string><string>screen-capture</string></array>
+#endif
+    <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+    <key>UILaunchScreen</key><dict/>
+    <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+</dict>
+</plist>

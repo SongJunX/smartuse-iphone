@@ -1,0 +1,5 @@
+"NSMicrophoneUsageDescription" = "마이크를 누르면 ‘강릉 찾아줘’ 같은 음성 명령을 한 번 듣습니다.";
+"NSSpeechRecognitionUsageDescription" = "영어 또는 한국어로 말한 명령을 iPhone에서 텍스트로 바꿉니다.";
+"NSLocalNetworkUsageDescription" = "직접 지정한 네트워크의 Smartuse 서버에 연결합니다.";
+"NSBluetoothAlwaysUsageDescription" = "선택한 ESP32로 항목을 가리키고, 별도로 확인하면 한 번 클릭합니다.";
+"NSScreenCaptureUsageDescription" = "공유를 시작하면 이 기기에서 화면 속 글자의 위치를 찾습니다. 녹화나 전송은 하지 않습니다.";

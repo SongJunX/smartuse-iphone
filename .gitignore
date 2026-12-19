@@ -1,0 +1,14 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcresult
+*.ipa
+*.p12
+*.mobileprovision
+*.xcarchive
+.env*
+*.pem
+*.key
+node_modules/

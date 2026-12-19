@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="__LOCALE__">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>주말 여행</title>
+<style>
+*{box-sizing:border-box}body{font:16px -apple-system,sans-serif;background:#fff;color:#121b34;margin:0;padding:25px 20px 48px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+small{color:#63718b;font-weight:600}strong{letter-spacing:3px;color:#294bd7;font-size:13px}
+h1{font-size:28px;letter-spacing:-1px;margin:0 0 18px}
+input,button{font:inherit;border:none;border-radius:15px;background:#f1f4fa;color:inherit}
+input{width:100%;padding:15px 16px;outline-color:#3458f6}
+article{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid #e6ecf7}
+article[hidden]{display:none}
+button{padding:13px 18px;font-weight:700;background:#e9edff;color:#284cdb;min-width:72px}
+figure{width:72px;height:74px;border-radius:14px;margin:0;overflow:hidden;flex:none}
+svg{display:block;width:100%;height:100%}
+div{flex:1;line-height:1.5}b{display:block;letter-spacing:-.5px;font-size:17px}
+p{line-height:1.7;color:#56637b}section{padding-top:12px}
+</style>
+<header><strong>WEEKEND</strong><small>Smartuse 연습 페이지</small></header>
+<main><h1>어디로 떠날까요?</h1>
+<input type="search" placeholder="여행지 검색" autocomplete="off">
+<section></section><p hidden>일치하는 도시가 없어요.</p></main>
+<script>
+const en = document.documentElement.lang === 'en'
+if (en) {
+ document.title = 'Weekend trips'
+ document.querySelector('header small').innerText = 'Smartuse practice'
+ document.querySelector('input').placeholder = 'Search destinations'
+ document.querySelector('main>p').innerText = 'No matching cities.'
+}
+const cities=en ? [
+ ['Gangneung','Sea and coffee','Anmok Beach','Walk along the beach, then watch the waves from a café on Coffee Street.','#9bdfff','#4187ea','#174d9e'],
+ ['Busan','City lights','Gwangalli','Get there before sunset to see the lights come on along Gwangan Bridge.','#ffd0b0','#d58bad','#584aa1'],
+ ['Jeju','Forest trails','Saryeoni Forest','Follow the trail through the cool shade of the cedar trees.','#a8e4d5','#4bb1a3','#166863'],
+ ['Jeonju','Old streets','Hanok Village','Watch the sunset from the hill overlooking the tiled roofs.','#ffdda1','#ffab76','#8c5b59']
+] : [
+ ['강릉','바다와 커피','안목 해변','해변 산책로를 따라 걸은 뒤 커피 거리에서 바다를 바라보세요.','#9bdfff','#4187ea','#174d9e'],
+ ['부산','도시와 야경','광안리','해가 지기 직전의 해변에서 광안대교에 조명이 켜지는 순간을 기다려 보세요.','#ffd0b0','#d58bad','#584aa1'],
+ ['제주','오름과 숲','사려니숲길','삼나무가 만들어 주는 긴 그늘 아래에서 걷기 좋은 길이에요.','#a8e4d5','#4bb1a3','#166863'],
+ ['전주','골목과 한옥','한옥마을','한옥 지붕이 내려다보이는 언덕에서 노을을 감상해 보세요.','#ffdda1','#ffab76','#8c5b59']
+]
+function draw(c) {
+ return '<figure><svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice"><rect width="80" height="80" fill="'+c[4]+'"/><circle cx="55" cy="23" r="11" fill="#fffae6"/><path d="M-5 33 Q16 30 45 48 T85 45 V82 H-5" fill="'+c[5]+'"/><path d="M-5 67 Q22 59 33 62 T85 40 V82 H-5" fill="'+c[6]+'"/></svg></figure>'
+}
+const section=document.querySelector('section')
+const input=document.querySelector('input')
+function list(){
+ section.innerHTML=''
+ for (const c of cities) {
+  const row=document.createElement('article')
+  row.innerHTML=draw(c)+'<div><b>'+c[2]+'</b><small>'+c[1]+'</small></div><button>'+c[0]+'</button>'
+  row.querySelector('button').onclick=()=>{
+   input.hidden=true
+   document.querySelector('h1').innerText=c[0]+(en?' walking route':' 산책 코스')
+   section.innerHTML=draw(c)+'<h2>'+c[2]+'</h2><p>'+c[3]+'</p><button>'+(en?'List':'목록')+'</button>'
+   section.querySelector('button').onclick=list
+  }
+  section.appendChild(row)
+ }
+ input.hidden=false;input.value=''
+ document.querySelector('h1').innerText=en?'Where to next?':'어디로 떠날까요?'
+}
+input.oninput=()=>{
+ let count=0
+ for (const row of section.children) {
+  row.hidden=!row.textContent.toLowerCase().includes(input.value.trim().toLowerCase())
+  if(!row.hidden) count++
+ }
+ document.querySelector('main>p').hidden=count!==0
+}
+list()
+</script>
+</html>
