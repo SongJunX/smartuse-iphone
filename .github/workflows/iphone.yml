@@ -1,0 +1,14 @@
+name: iPhone
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: Scripts/test.sh
+      - name: Build device target without signing
+        run: xcodebuild -project Smartuse.xcodeproj -scheme Smartuse -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
