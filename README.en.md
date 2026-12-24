@@ -52,3 +52,7 @@ node --test server/server.test.mjs
 ```
 
 See the [test notes](docs/TESTING.md), [privacy and safety notes](SECURITY.md) and [comparison of eight public projects](docs/RESEARCH.ko.md) in Korean.
+
+## About the developer
+
+[Jun Song](https://sjtech.ai/jun-song) develops Smartuse for iPhone and publishes local AI models. He is a co-founder of [SJTech](https://sjtech.ai/), a GPU server and data center hardware supplier in Seoul. Follow [@songjun on X](https://x.com/songjun) for local AI updates.
